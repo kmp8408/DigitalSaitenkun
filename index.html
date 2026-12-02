@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>でじたる採点くん Ver 7.1</title>
+  <title>でじたる採点くん Ver 7.1.2</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
@@ -111,7 +111,7 @@
         <i class="fa-solid fa-pen-ruler text-xs"></i>
       </div>
       <span class="font-bold text-sm tracking-wide text-white">でじたる採点くん</span>
-      <span class="text-[10px] bg-slate-800 text-slate-400 px-2 py-0.5 rounded font-mono">Ver 7.1</span>
+      <span class="text-[10px] bg-slate-800 text-slate-400 px-2 py-0.5 rounded font-mono">Ver 7.1.2</span>
       <span id="autosave-indicator" class="text-[10px] text-emerald-400 flex items-center space-x-1 ml-2">
         <i class="fa-solid fa-cloud-arrow-up"></i><span>自動保存済</span>
       </span>
@@ -3240,7 +3240,7 @@
           <div class="flex items-center space-x-1.5 overflow-hidden">
             <span class="cursor-grab text-slate-500 hover:text-slate-300 px-0.5" title="ドラッグして並び替え"><i class="fa-solid fa-grip-vertical"></i></span>
             <span class="text-[10px] font-mono text-slate-400 font-bold w-4 text-right">${index + 1}</span>
-            <input type="checkbox" ${isSel ? 'checked' : ''} class="rounded bg-slate-800 border-slate-600 pointer-events-none">
+            <input type="checkbox" ${isSel ? 'checked' : ''} class="s1-box-checkbox rounded bg-slate-800 border-slate-600 cursor-pointer" title="複数選択の切り替え">
             ${pageBadge}
             <span class="font-bold text-white truncate max-w-[85px]">${box.name}</span>
             <div class="flex space-x-1">${badgeHtml}</div>
@@ -3249,6 +3249,24 @@
             ${pointDisplay}
           </div>
         `;
+        // チェックボックスの直接クリックによる複数選択トグル
+        const cb = item.querySelector('.s1-box-checkbox');
+        if (cb) {
+          cb.addEventListener('change', (e) => {
+            e.stopPropagation();
+            if (box.page !== appState.s1.currentPage) switchS1Page(box.page);
+            if (cb.checked) {
+              if (!appState.s1.selectedIds.includes(box.id)) {
+                appState.s1.selectedIds.push(box.id);
+              }
+            } else {
+              appState.s1.selectedIds = appState.s1.selectedIds.filter(id => id !== box.id);
+            }
+            s1RenderBoxes();
+            s1UpdateSidebar();
+          });
+        }
+
         listEl.appendChild(item);
       });
     }
@@ -5273,14 +5291,15 @@
 
         const row = {
           "出席番号": Number(std.studentNum) || std.studentNum,
-          "生徒氏名": std.name,
-          "総合得点": total
+          "生徒氏名": std.name
         };
 
         if (currentUiMode === 'normal' && appState.s1.enableAspect) {
           row["知識合計"] = kTotal;
           row["思考合計"] = tTotal;
         }
+
+        row["総合得点"] = total;
 
         appState.s2.questions.forEach(q => { row[q.name] = qScoresMap[q.name]; });
         return row;
@@ -5485,7 +5504,7 @@
       setTimeout(() => {
         try {
           const exportData = {
-            version: "7.1",
+            version: "7.1.2",
             appName: "でじたる採点くん",
             createdAt: new Date().toISOString(),
             pagesPerStudent: appState.s1.pagesPerStudent,
