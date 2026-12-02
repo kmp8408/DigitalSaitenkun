@@ -540,7 +540,7 @@
         <span class="text-[10px] font-bold text-indigo-300 mb-1 flex items-center">
           <i class="fa-solid fa-star text-amber-400 mr-1"></i>模範解答 (常時表示)
         </span>
-        <div id="s2-model-ans-container" class="h-18 w-56 bg-white rounded border border-slate-500 flex items-center justify-center overflow-hidden p-1 shadow-inner">
+        <div id="s2-model-ans-container" class="h-18 w-56 bg-white rounded border border-slate-500 hover:border-indigo-400 flex items-center justify-center overflow-hidden p-1 shadow-inner relative group transition" title="クリックで模範解答を拡大表示">
           <span class="text-slate-400 text-xs">模範解答なし</span>
         </div>
       </div>
@@ -913,7 +913,43 @@
       </div>
     </div>
   </div>
+  
+  <!-- 模範解答 拡大プレビューモーダル -->
+  <div id="model-zoom-modal" class="fixed inset-0 bg-slate-950/85 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl w-full max-w-4xl h-[82vh] flex flex-col overflow-hidden">
+      <div class="px-4 py-3 bg-slate-800 border-b border-slate-700 flex justify-between items-center shrink-0">
+        <div class="flex items-center space-x-2">
+          <i class="fa-solid fa-star text-amber-400 text-sm"></i>
+          <h3 id="model-zoom-title" class="font-bold text-sm text-white">模範解答 拡大表示</h3>
+        </div>
+        <div class="flex items-center space-x-2 text-xs">
+          <button type="button" id="btn-model-zoom-out" class="px-2 py-1 bg-slate-700 hover:bg-slate-600 text-slate-200 rounded border border-slate-600" title="縮小">
+            <i class="fa-solid fa-minus"></i>
+          </button>
+          <span id="model-zoom-scale-text" class="font-mono font-bold text-indigo-300 w-12 text-center">100%</span>
+          <button type="button" id="btn-model-zoom-in" class="px-2 py-1 bg-slate-700 hover:bg-slate-600 text-slate-200 rounded border border-slate-600" title="拡大">
+            <i class="fa-solid fa-plus"></i>
+          </button>
+          <button type="button" id="btn-model-zoom-reset" class="px-2.5 py-1 bg-slate-700 hover:bg-slate-600 text-slate-200 rounded border border-slate-600 font-semibold">
+            全体表示
+          </button>
+          <button type="button" id="btn-close-model-zoom" class="text-slate-400 hover:text-white p-1 text-lg ml-2" title="閉じる (Esc)">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+      </div>
 
+      <div id="model-zoom-viewport" class="flex-1 w-full bg-slate-950 relative overflow-hidden cursor-grab flex items-center justify-center">
+        <img id="model-zoom-img" src="" alt="模範解答拡大" class="max-w-none select-none pointer-events-none shadow-2xl bg-white rounded" style="transform: translate(0px, 0px) scale(1);">
+      </div>
+
+      <div class="px-4 py-2 bg-slate-800 border-t border-slate-700 flex justify-between items-center text-[11px] text-slate-400 font-mono shrink-0">
+        <span>🖱️ ホイール: 拡大縮小 / ドラッグ: 位置移動</span>
+        <span>背景クリック または Escキー で閉じます</span>
+      </div>
+    </div>
+  </div>
+  
   <!-- 生徒番号ホバー時の氏名ポップアップ -->
   <div id="student-name-tooltip" class="fixed hidden z-50 pointer-events-none transition-opacity duration-150 bg-slate-900 border-2 border-indigo-500 rounded-xl shadow-2xl p-2 flex flex-col items-center">
     <div class="text-[10px] font-bold text-indigo-300 mb-1 flex items-center justify-between w-full px-1">
@@ -2105,34 +2141,40 @@
       const cropCtx = cropCanvas.getContext('2d');
 
       const items = appState.s1.boxes.map(box => {
-        const pageInfo = appState.s1.pages.find(p => p.pageNum === (box.page || 1)) || appState.s1.pages[0];
+        const validPageNum = Math.min(Math.max(1, box.page || 1), Math.max(1, appState.s1.pagesPerStudent));
+        const pageInfo = appState.s1.pages.find(p => p.pageNum === validPageNum) || appState.s1.pages[0];
         let modelImg = null;
-
-        if (pageInfo && pageInfo.canvas) {
-          cropCanvas.width = box.w;
-          cropCanvas.height = box.h;
-          cropCtx.clearRect(0, 0, box.w, box.h);
-          cropCtx.drawImage(pageInfo.canvas, box.x, box.y, box.w, box.h, 0, 0, box.w, box.h);
-          modelImg = cropCanvas.toDataURL('image/jpeg', 0.88);
-        }
 
         const pw = pageInfo ? pageInfo.width : 2000;
         const ph = pageInfo ? pageInfo.height : 2800;
+
+        const safeX = Math.max(0, Math.min(pw - 10, box.x));
+        const safeY = Math.max(0, Math.min(ph - 10, box.y));
+        const safeW = Math.max(10, Math.min(pw - safeX, box.w));
+        const safeH = Math.max(10, Math.min(ph - safeY, box.h));
+
+        if (pageInfo && pageInfo.canvas) {
+          cropCanvas.width = safeW;
+          cropCanvas.height = safeH;
+          cropCtx.clearRect(0, 0, safeW, safeH);
+          cropCtx.drawImage(pageInfo.canvas, safeX, safeY, safeW, safeH, 0, 0, safeW, safeH);
+          modelImg = cropCanvas.toDataURL('image/jpeg', 0.88);
+        }
 
         return {
           id: box.id,
           name: box.name,
           category: box.category,
-          page: box.page || 1,
+          page: validPageNum,
           points: box.category === 'question' ? Number(box.points) : 0,
           rubric: box.rubric || '',
           aspect: box.aspect || 'knowledge',
           modelAnswerImage: modelImg,
           normalized: {
-            x: +(box.x / pw).toFixed(4),
-            y: +(box.y / ph).toFixed(4),
-            w: +(box.w / pw).toFixed(4),
-            h: +(box.h / ph).toFixed(4)
+            x: +(safeX / pw).toFixed(5),
+            y: +(safeY / ph).toFixed(5),
+            w: +(safeW / pw).toFixed(5),
+            h: +(safeH / ph).toFixed(5)
           }
         };
       });
@@ -3482,8 +3524,15 @@
       s2ModelRubricText.textContent = q.rubric ? q.rubric : '（採点基準メモなし）';
 
       if (q.modelAnswerImage && q.modelAnswerImage.length > 50) {
-        s2ModelAnsContainer.innerHTML = `<img src="${q.modelAnswerImage}" class="max-h-full max-w-full object-contain pointer-events-none shadow" alt="模範解答">`;
+        s2ModelAnsContainer.classList.add('cursor-zoom-in');
+        s2ModelAnsContainer.innerHTML = `
+          <img src="${q.modelAnswerImage}" class="max-h-full max-w-full object-contain pointer-events-none shadow" alt="模範解答">
+          <div class="absolute bottom-1 right-1 bg-slate-900/80 text-white text-[10px] px-1.5 py-0.5 rounded opacity-0 group-hover:opacity-100 transition pointer-events-none flex items-center space-x-1">
+            <i class="fa-solid fa-magnifying-glass-plus text-indigo-300"></i><span>拡大</span>
+          </div>
+        `;
       } else {
+        s2ModelAnsContainer.classList.remove('cursor-zoom-in');
         s2ModelAnsContainer.innerHTML = '<span class="text-slate-400 text-xs">模範画像なし</span>';
       }
 
@@ -3502,6 +3551,100 @@
       `;
     }
 
+    // ★ 模範解答拡大モーダル制御
+    const modelZoomModal = document.getElementById('model-zoom-modal');
+    const modelZoomViewport = document.getElementById('model-zoom-viewport');
+    const modelZoomImg = document.getElementById('model-zoom-img');
+    const modelZoomTitle = document.getElementById('model-zoom-title');
+    const modelZoomScaleText = document.getElementById('model-zoom-scale-text');
+    let modelZoomState = { scale: 1, x: 0, y: 0, dragging: false, startX: 0, startY: 0 };
+
+    function applyModelZoomTransform() {
+      modelZoomImg.style.transform = `translate(${modelZoomState.x}px, ${modelZoomState.y}px) scale(${modelZoomState.scale})`;
+      modelZoomScaleText.textContent = `${Math.round(modelZoomState.scale * 100)}%`;
+    }
+
+    function resetModelZoomFit() {
+      const vw = modelZoomViewport.clientWidth || 800;
+      const vh = modelZoomViewport.clientHeight || 500;
+      const iw = modelZoomImg.naturalWidth || 400;
+      const ih = modelZoomImg.naturalHeight || 200;
+      const fitScale = Math.min((vw - 48) / iw, (vh - 48) / ih, 2.5);
+      modelZoomState = { scale: Math.max(0.3, fitScale), x: 0, y: 0, dragging: false, startX: 0, startY: 0 };
+      applyModelZoomTransform();
+    }
+
+    function closeModelZoomModal() {
+      modelZoomModal.classList.add('hidden');
+    }
+
+    s2ModelAnsContainer.addEventListener('click', () => {
+      const q = appState.s2.questions[appState.s2.currentQIndex];
+      if (!q || !q.modelAnswerImage || q.modelAnswerImage.length <= 50) return;
+
+      modelZoomTitle.textContent = `模範解答 拡大表示：設問 ${q.name}（配点: ${q.points}点）`;
+      modelZoomModal.classList.remove('hidden');
+
+      modelZoomImg.onload = () => resetModelZoomFit();
+      modelZoomImg.src = q.modelAnswerImage;
+      if (modelZoomImg.complete && modelZoomImg.naturalWidth > 0) {
+        resetModelZoomFit();
+      }
+    });
+
+    document.getElementById('btn-close-model-zoom').addEventListener('click', closeModelZoomModal);
+    document.getElementById('btn-model-zoom-reset').addEventListener('click', resetModelZoomFit);
+    document.getElementById('btn-model-zoom-in').addEventListener('click', () => {
+      modelZoomState.scale = Math.min(5.0, modelZoomState.scale * 1.25);
+      applyModelZoomTransform();
+    });
+    document.getElementById('btn-model-zoom-out').addEventListener('click', () => {
+      modelZoomState.scale = Math.max(0.2, modelZoomState.scale / 1.25);
+      applyModelZoomTransform();
+    });
+
+    modelZoomModal.addEventListener('click', (e) => {
+      if (e.target === modelZoomModal) closeModelZoomModal();
+    });
+
+    modelZoomViewport.addEventListener('mousedown', (e) => {
+      if (e.button !== 0) return;
+      modelZoomState.dragging = true;
+      modelZoomState.startX = e.clientX - modelZoomState.x;
+      modelZoomState.startY = e.clientY - modelZoomState.y;
+      modelZoomViewport.classList.replace('cursor-grab', 'cursor-grabbing');
+      e.preventDefault();
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (!modelZoomState.dragging) return;
+      modelZoomState.x = e.clientX - modelZoomState.startX;
+      modelZoomState.y = e.clientY - modelZoomState.startY;
+      applyModelZoomTransform();
+    });
+
+    window.addEventListener('mouseup', () => {
+      if (modelZoomState.dragging) {
+        modelZoomState.dragging = false;
+        modelZoomViewport.classList.replace('cursor-grabbing', 'cursor-grab');
+      }
+    });
+
+    modelZoomViewport.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const factor = e.deltaY < 0 ? 1.15 : 0.87;
+      modelZoomState.scale = Math.max(0.2, Math.min(5.0, modelZoomState.scale * factor));
+      applyModelZoomTransform();
+    }, { passive: false });
+
+    window.addEventListener('keydown', (e) => {
+      if (!modelZoomModal.classList.contains('hidden') && e.key === 'Escape') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        closeModelZoomModal();
+      }
+    }, true);
+    
     function onS2QuestionChanged(newIndex) {
       if (newIndex < 0 || newIndex >= appState.s2.questions.length) return;
       appState.s2.currentQIndex = newIndex;
@@ -3812,7 +3955,7 @@
       tooltipEl.classList.add('hidden');
     }
 
-    // ★ 設定枠だけを厳密に切り出し、隣の列を絶対に映さない高精度描画
+    // ★ 高精度切り出し ＆ ドラッグパン（元画像座標スライド）＆ 未完了画像自動再描画対応
     function drawPeekingTile(canvasEl, student, question, offset) {
       const ctx = canvasEl.getContext('2d');
       const w = canvasEl.clientWidth || (appState.s2.isVertical ? 170 : 260);
@@ -3820,53 +3963,74 @@
       canvasEl.width = w;
       canvasEl.height = h;
 
-      // 背景色（すっきりとした白）
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(0, 0, w, h);
 
-      const targetPage = question.page || 1;
+      const maxPages = (student.fullPageImgElements && student.fullPageImgElements.length) || 1;
+      const targetPage = Math.min(Math.max(1, question.page || 1), maxPages);
       const pageIndex = targetPage - 1;
-      const fullImg = student.fullPageImgElements && student.fullPageImgElements[pageIndex];
+      let fullImg = student.fullPageImgElements && student.fullPageImgElements[pageIndex];
 
-      if (fullImg && fullImg.complete) {
-        const norm = question.normalized || { x: 0.1, y: 0.1, w: 0.25, h: 0.05 };
-        const baseCropX = norm.x * fullImg.width;
-        const baseCropY = norm.y * fullImg.height;
-        const baseCropW = norm.w * fullImg.width;
-        const baseCropH = norm.h * fullImg.height;
+      // Image要素が未生成の場合はDataURLから復元
+      if ((!fullImg || !fullImg.src) && student.fullPageImages && student.fullPageImages[pageIndex]) {
+        fullImg = new Image();
+        fullImg.src = student.fullPageImages[pageIndex];
+        if (!student.fullPageImgElements) student.fullPageImgElements = [];
+        student.fullPageImgElements[pageIndex] = fullImg;
+      }
 
-        if (appState.s2.isVertical) {
-          // 【縦書きモード】
-          // 解答枠の高さ・幅がCanvas内にぴったり収まる等比スケーリング
-          const paddingY = 8;
-          const scale = Math.min((h - paddingY * 2) / baseCropH, (w - 12) / baseCropW, 2.5);
-          const renderW = Math.round(baseCropW * scale);
-          const renderH = Math.round(baseCropH * scale);
+      if (!fullImg) return;
 
-          // 中央配置 ＋ ドラッグによる位置微調整
-          const renderX = Math.round((w - renderW) / 2 + offset.x);
-          const renderY = Math.round((h - renderH) / 2 + offset.y);
+      // 画像のデコードが完了していない場合はロード完了時に自動再描画
+      if (!fullImg.complete || fullImg.naturalWidth === 0) {
+        fullImg.addEventListener('load', () => {
+          drawPeekingTile(canvasEl, student, question, offset);
+        }, { once: true });
+        return;
+      }
 
-          ctx.save();
-          // ★ 設定した枠（baseCropW × baseCropH）だけを元画像から切り出して描画（余計な隣列は一切入りません）
-          ctx.drawImage(fullImg, baseCropX, baseCropY, baseCropW, baseCropH, renderX, renderY, renderW, renderH);
+      const imgW = fullImg.naturalWidth || fullImg.width;
+      const imgH = fullImg.naturalHeight || fullImg.height;
+      if (imgW <= 0 || imgH <= 0) return;
 
-          // 解答欄の輪郭線をうっすら描画（枠の境界がくっきり視認できます）
-          ctx.strokeStyle = '#cbd5e1';
-          ctx.lineWidth = 1;
-          ctx.strokeRect(renderX, renderY, renderW, renderH);
-          ctx.restore();
+      const norm = question.normalized || { x: 0.1, y: 0.1, w: 0.25, h: 0.05 };
+      const baseCropW = Math.max(10, Math.min(imgW, norm.w * imgW));
+      const baseCropH = Math.max(10, Math.min(imgH, norm.h * imgH));
+      const baseCropX = Math.max(0, Math.min(imgW - baseCropW, norm.x * imgW));
+      const baseCropY = Math.max(0, Math.min(imgH - baseCropH, norm.y * imgH));
 
-        } else {
-          // 【通常・横長モード】
-          const scale = w / baseCropW;
-          const renderH = Math.round(baseCropH * scale);
-          const renderY = Math.round((h - renderH) / 2 + offset.y);
+      if (appState.s2.isVertical) {
+        // 【縦書きモード】
+        const paddingY = 8;
+        const scale = Math.min((h - paddingY * 2) / baseCropH, (w - 12) / baseCropW, 2.5);
+        const renderW = Math.round(baseCropW * scale);
+        const renderH = Math.round(baseCropH * scale);
+        const renderX = Math.round((w - renderW) / 2);
+        const renderY = Math.round((h - renderH) / 2);
 
-          ctx.save();
-          ctx.drawImage(fullImg, baseCropX - offset.x * (baseCropW / w), baseCropY, baseCropW, baseCropH, 0, renderY, w, renderH);
-          ctx.restore();
-        }
+        // ★ ドラッグ移動量に応じて「元画像の切り出し窓」をスライド（移動先が白くならない）
+        const srcX = Math.max(0, Math.min(imgW - baseCropW, baseCropX - (offset.x / scale)));
+        const srcY = Math.max(0, Math.min(imgH - baseCropH, baseCropY - (offset.y / scale)));
+
+        ctx.save();
+        ctx.drawImage(fullImg, srcX, srcY, baseCropW, baseCropH, renderX, renderY, renderW, renderH);
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(renderX, renderY, renderW, renderH);
+        ctx.restore();
+      } else {
+        // 【通常・横長モード】
+        const scale = w / baseCropW;
+        const renderH = Math.round(baseCropH * scale);
+        const renderY = Math.round((h - renderH) / 2);
+
+        // ★ 縦横どちらにドラッグしても元画像の切り出し位置をスライド（白抜け防止）
+        const srcX = Math.max(0, Math.min(imgW - baseCropW, baseCropX - (offset.x / scale)));
+        const srcY = Math.max(0, Math.min(imgH - baseCropH, baseCropY - (offset.y / scale)));
+
+        ctx.save();
+        ctx.drawImage(fullImg, srcX, srcY, baseCropW, baseCropH, 0, renderY, w, renderH);
+        ctx.restore();
       }
     }
 
@@ -4974,10 +5138,11 @@
         }
         hideLoading();
 
-        openRotationModal('生徒答案 用紙の向き確認', rawPages, (rotatedPages) => {
-          showLoading('生徒答案データを構築中...');
+        openRotationModal('生徒答案 用紙の向き確認', rawPages, async (rotatedPages) => {
+          showLoading('生徒答案データを構築中...', '全ページの画像を展開しています...');
           const studentCount = rotatedPages.length / pagesPerStudent;
           const newStudents = [];
+          const imageLoadPromises = [];
 
           // 開始番号の決定
           let startNum = 1;
@@ -5005,7 +5170,12 @@
               stdImages.push(pageDataUrl);
 
               const imgEl = new Image();
+              const loadPromise = new Promise((resolve) => {
+                imgEl.onload = resolve;
+                imgEl.onerror = resolve;
+              });
               imgEl.src = pageDataUrl;
+              imageLoadPromises.push(loadPromise);
               stdImgElements.push(imgEl);
             }
 
@@ -5020,6 +5190,9 @@
             });
           }
 
+          // ★ 全生徒の全ページ画像のデコード完了を確実に待機
+          await Promise.all(imageLoadPromises);
+
           if (importMode === 'append') {
             appState.s2.students = [...appState.s2.students, ...newStudents];
           } else {
@@ -5032,7 +5205,6 @@
           updateS2Progress();
           triggerAutoSave();
           hideLoading();
-
           setTimeout(() => {
             const msg = (importMode === 'append')
               ? `新たに ${studentCount} 名分の答案を追加しました（合計 ${appState.s2.students.length}名）。\n出席番号・氏名の確認画面を開きますか？`
