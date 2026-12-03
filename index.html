@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>でじたる採点くん Ver 7.1.2</title>
+  <title>でじたる採点くん Ver 7.2.0</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
@@ -111,7 +111,7 @@
         <i class="fa-solid fa-pen-ruler text-xs"></i>
       </div>
       <span class="font-bold text-sm tracking-wide text-white">でじたる採点くん</span>
-      <span class="text-[10px] bg-slate-800 text-slate-400 px-2 py-0.5 rounded font-mono">Ver 7.1.2</span>
+      <span class="text-[10px] bg-slate-800 text-slate-400 px-2 py-0.5 rounded font-mono">Ver 7.2.0</span>
       <span id="autosave-indicator" class="text-[10px] text-emerald-400 flex items-center space-x-1 ml-2">
         <i class="fa-solid fa-cloud-arrow-up"></i><span>自動保存済</span>
       </span>
@@ -643,6 +643,45 @@
             <option value="mismatch" class="normal-mode-only hidden">系統不一致のみ</option>
           </select>
         </div>
+      </div>
+    </div>
+
+    <!-- ★ 全体ずらし・枠拡縮パネル（Step 2 採点中の答案ズレ補正） -->
+    <div id="s2-offset-panel" class="bg-slate-800/95 border-b border-teal-900/60 px-4 py-1.5 flex items-center flex-wrap gap-x-3 gap-y-1 shrink-0 z-10 shadow">
+      <span class="text-[11px] font-bold text-teal-300 flex items-center">
+        <i class="fa-solid fa-arrows-up-down-left-right mr-1"></i>全体ずらし・枠調整
+      </span>
+      <span id="s2-offset-target" class="text-[11px] text-slate-300 font-mono">対象: -</span>
+      <button type="button" id="s2-offset-mode-btn" class="px-2 py-0.5 rounded-lg text-[11px] font-bold bg-slate-900 hover:bg-slate-700 text-slate-300 border border-slate-600 transition shadow" title="ONにするとタイルのドラッグで答案全体（ページ単位）をずらします。OFF時は従来どおり設問ごとの微調整です">
+        <i class="fa-solid fa-hand-pointer mr-1"></i>全体ずらしモード: OFF
+      </button>
+      <div class="flex items-center space-x-1 font-mono text-[11px] text-slate-200">
+        <span>dx <span id="s2-offset-dx-val" class="text-teal-300 font-bold">+0.0%</span></span>
+        <span>dy <span id="s2-offset-dy-val" class="text-teal-300 font-bold">+0.0%</span></span>
+      </div>
+      <div class="flex items-center space-x-0.5">
+        <button type="button" class="s2-offset-nudge px-1.5 py-0.5 rounded bg-slate-900 hover:bg-slate-700 border border-slate-600 text-slate-200 transition" data-dx="0" data-dy="-0.002" title="答案を上へずらす"><i class="fa-solid fa-arrow-up text-[10px]"></i></button>
+        <button type="button" class="s2-offset-nudge px-1.5 py-0.5 rounded bg-slate-900 hover:bg-slate-700 border border-slate-600 text-slate-200 transition" data-dx="0" data-dy="0.002" title="答案を下へずらす"><i class="fa-solid fa-arrow-down text-[10px]"></i></button>
+        <button type="button" class="s2-offset-nudge px-1.5 py-0.5 rounded bg-slate-900 hover:bg-slate-700 border border-slate-600 text-slate-200 transition" data-dx="-0.002" data-dy="0" title="答案を左へずらす"><i class="fa-solid fa-arrow-left text-[10px]"></i></button>
+        <button type="button" class="s2-offset-nudge px-1.5 py-0.5 rounded bg-slate-900 hover:bg-slate-700 border border-slate-600 text-slate-200 transition" data-dx="0.002" data-dy="0" title="答案を右へずらす"><i class="fa-solid fa-arrow-right text-[10px]"></i></button>
+      </div>
+      <div class="flex items-center space-x-1">
+        <label class="text-[10px] text-slate-400 font-bold">dx% <input id="s2-offset-dx-input" type="number" step="0.1" min="-25" max="25" class="w-16 bg-slate-900 border border-slate-600 rounded px-1 py-0.5 text-slate-100 font-mono text-[11px] outline-none"></label>
+        <label class="text-[10px] text-slate-400 font-bold">dy% <input id="s2-offset-dy-input" type="number" step="0.1" min="-25" max="25" class="w-16 bg-slate-900 border border-slate-600 rounded px-1 py-0.5 text-slate-100 font-mono text-[11px] outline-none"></label>
+        <button type="button" id="s2-offset-apply-input-btn" class="px-2 py-0.5 rounded bg-teal-700 hover:bg-teal-600 text-white text-[11px] font-bold transition shadow">適用</button>
+      </div>
+      <span class="text-slate-600">|</span>
+      <div class="flex items-center space-x-0.5">
+        <span class="text-[11px] text-slate-300 font-bold"><i class="fa-solid fa-crop-simple mr-1 text-teal-300"></i>枠 <span id="s2-crop-scale-val" class="font-mono text-teal-300">100%</span></span>
+        <button type="button" id="s2-crop-scale-up-btn" class="px-2 py-0.5 rounded bg-slate-900 hover:bg-slate-700 border border-slate-600 text-slate-200 text-[11px] font-bold transition" title="この生徒・この設問の切り取り枠を拡大">拡大</button>
+        <button type="button" id="s2-crop-scale-down-btn" class="px-2 py-0.5 rounded bg-slate-900 hover:bg-slate-700 border border-slate-600 text-slate-200 text-[11px] font-bold transition" title="この生徒・この設問の切り取り枠を縮小">縮小</button>
+        <button type="button" id="s2-crop-scale-reset-btn" class="px-2 py-0.5 rounded bg-slate-900 hover:bg-slate-700 border border-slate-600 text-slate-200 text-[11px] font-bold transition" title="枠の拡縮を100%に戻す">枠リセット</button>
+      </div>
+      <span class="text-slate-600">|</span>
+      <div class="flex items-center space-x-1">
+        <button type="button" id="s2-offset-reset-student-btn" class="px-2 py-0.5 rounded bg-slate-900 hover:bg-slate-700 border border-slate-600 text-slate-200 text-[11px] font-bold transition" title="選択中の生徒の、このページの全体ずらしと現在の設問の枠拡縮をリセット">この生徒のリセット</button>
+        <button type="button" id="s2-offset-apply-all-btn" class="px-2 py-0.5 rounded bg-slate-900 hover:bg-slate-700 border border-slate-600 text-slate-200 text-[11px] font-bold transition" title="選択中の生徒の全体ずらしを、全生徒の同じページへコピー">全員に同じズレを適用</button>
+        <button type="button" id="s2-offset-reset-page-btn" class="px-2 py-0.5 rounded bg-slate-900 hover:bg-slate-700 border border-rose-800 text-rose-300 text-[11px] font-bold transition" title="全生徒の、このページの全体ずらしをリセット">このページの全員リセット</button>
       </div>
     </div>
 
@@ -1375,6 +1414,7 @@
         students: [],
         filter: 'all',
         tileOffsets: {},
+        isGlobalOffsetMode: false, // ★ 全体ずらしモード（ON時はタイルのドラッグで答案全体をずらす）
         modalViewPage: 1,
         isSingleZoomMode: false, // ★ 1枚フル拡大モード状態
         questionViewMemory: {},  // ★ 設問IDごとの { scale, panX, panY } 記憶マップ
@@ -1651,7 +1691,9 @@
                 scores1: std.scores1,
                 scores2: std.scores2,
                 fullPageImages: std.fullPageImages,
-                annotations: std.annotations || []
+                annotations: std.annotations || [],
+                pageOffsets: std.pageOffsets || {},
+                cropScales: std.cropScales || {}
               }))
             }
           };
@@ -1762,7 +1804,7 @@
                 img.src = url;
               });
             }));
-            return { ...std, fullPageImgElements: elements, annotations: std.annotations || [] };
+            return { ...std, fullPageImgElements: elements, annotations: std.annotations || [], pageOffsets: std.pageOffsets || {}, cropScales: std.cropScales || {} };
           }));
 
           syncStep1ToStep2();
@@ -3840,6 +3882,7 @@
       if (appState.s2.students.length === 0) {
         s2EmptyWorkspace.classList.remove('hidden');
         s2TilesGrid.classList.add('hidden');
+        updateOffsetPanel();
         return;
       }
 
@@ -3897,6 +3940,12 @@
         };
 
         const offset = appState.s2.tileOffsets[idx] || { x: 0, y: 0 };
+        const pageOff = getStudentPageOffset(std, curQ.page || 1);
+        const hasPageOff = pageOff.dx !== 0 || pageOff.dy !== 0;
+        const cropScalePct = Math.round(getStudentCropScale(std, curQ) * 100);
+        const tileBadgeText = appState.s2.isGlobalOffsetMode
+          ? '全体ずらし中'
+          : ((hasPageOff ? '全体ずらし済' : (offset.x !== 0 || offset.y !== 0 ? 'ずらし中' : 'ドラッグ可')) + (cropScalePct !== 100 ? ` / 枠${cropScalePct}%` : ''));
 
         card.innerHTML = `
           <div class="flex items-center justify-between mb-1.5 pb-1 border-b border-slate-700 shrink-0">
@@ -3909,7 +3958,7 @@
           <div class="peeking-window relative bg-white rounded border border-slate-600 overflow-hidden shadow-inner" data-index="${idx}">
             <canvas class="tile-canvas block w-full h-full pointer-events-none"></canvas>
             <div class="absolute bottom-1 right-1 bg-slate-900/70 text-slate-300 text-[9px] px-1 py-0.2 rounded font-mono pointer-events-none">
-              ${offset.x !== 0 || offset.y !== 0 ? 'ずらし中' : 'ドラッグ可'}
+              ${tileBadgeText}
             </div>
           </div>
           <div class="mt-1.5 flex justify-between items-center text-[10px] text-slate-400 font-mono shrink-0">
@@ -3946,10 +3995,12 @@
       if (p1Img && p1Img.complete && nameBox && nameBox.normalized) {
         const cropCanvas = document.createElement('canvas');
         const cropCtx = cropCanvas.getContext('2d');
-        const bx = Math.round(nameBox.normalized.x * p1Img.width);
-        const by = Math.round(nameBox.normalized.y * p1Img.height);
         const bw = Math.round(nameBox.normalized.w * p1Img.width);
         const bh = Math.round(nameBox.normalized.h * p1Img.height);
+        // ★ 全体ずらし（P.1）を反映: 答案のインクは元画像上では枠位置からオフセット分ずれた場所にある
+        const nameOff = getStudentPageOffset(student, 1);
+        const bx = Math.max(0, Math.min(p1Img.width - bw, Math.round((nameBox.normalized.x - nameOff.dx) * p1Img.width)));
+        const by = Math.max(0, Math.min(p1Img.height - bh, Math.round((nameBox.normalized.y - nameOff.dy) * p1Img.height)));
 
         cropCanvas.width = bw;
         cropCanvas.height = bh;
@@ -4012,10 +4063,21 @@
       if (imgW <= 0 || imgH <= 0) return;
 
       const norm = question.normalized || { x: 0.1, y: 0.1, w: 0.25, h: 0.05 };
-      const baseCropW = Math.max(10, Math.min(imgW, norm.w * imgW));
-      const baseCropH = Math.max(10, Math.min(imgH, norm.h * imgH));
-      const baseCropX = Math.max(0, Math.min(imgW - baseCropW, norm.x * imgW));
-      const baseCropY = Math.max(0, Math.min(imgH - baseCropH, norm.y * imgH));
+      // ★ 枠拡縮（生徒×設問）: 枠中心を基準に切り出し範囲を拡縮
+      const cropScale = getStudentCropScale(student, question);
+      const cropW = Math.min(1, norm.w * cropScale);
+      const cropH = Math.min(1, norm.h * cropScale);
+      const cropCX = Math.max(0, Math.min(1 - cropW, (norm.x + norm.w / 2) - cropW / 2));
+      const cropCY = Math.max(0, Math.min(1 - cropH, (norm.y + norm.h / 2) - cropH / 2));
+      const baseCropW = Math.max(10, Math.min(imgW, cropW * imgW));
+      const baseCropH = Math.max(10, Math.min(imgH, cropH * imgH));
+      const baseCropX = Math.max(0, Math.min(imgW - baseCropW, cropCX * imgW));
+      const baseCropY = Math.max(0, Math.min(imgH - baseCropH, cropCY * imgH));
+
+      // ★ 全体ずらし（生徒×ページ）: 答案画像を動かす量（元画像px換算）
+      const pageOff = getStudentPageOffset(student, targetPage);
+      const pageOffPxX = pageOff.dx * imgW;
+      const pageOffPxY = pageOff.dy * imgH;
 
       if (appState.s2.isVertical) {
         // 【縦書きモード】
@@ -4027,8 +4089,9 @@
         const renderY = Math.round((h - renderH) / 2);
 
         // ★ ドラッグ移動量に応じて「元画像の切り出し窓」をスライド（移動先が白くならない）
-        const srcX = Math.max(0, Math.min(imgW - baseCropW, baseCropX - (offset.x / scale)));
-        const srcY = Math.max(0, Math.min(imgH - baseCropH, baseCropY - (offset.y / scale)));
+        const srcX = Math.max(0, Math.min(imgW - baseCropW, baseCropX - pageOffPxX - (offset.x / scale)));
+        const srcY = Math.max(0, Math.min(imgH - baseCropH, baseCropY - pageOffPxY - (offset.y / scale)));
+        canvasEl.dataset.renderScale = scale;
 
         ctx.save();
         ctx.drawImage(fullImg, srcX, srcY, baseCropW, baseCropH, renderX, renderY, renderW, renderH);
@@ -4043,8 +4106,9 @@
         const renderY = Math.round((h - renderH) / 2);
 
         // ★ 縦横どちらにドラッグしても元画像の切り出し位置をスライド（白抜け防止）
-        const srcX = Math.max(0, Math.min(imgW - baseCropW, baseCropX - (offset.x / scale)));
-        const srcY = Math.max(0, Math.min(imgH - baseCropH, baseCropY - (offset.y / scale)));
+        const srcX = Math.max(0, Math.min(imgW - baseCropW, baseCropX - pageOffPxX - (offset.x / scale)));
+        const srcY = Math.max(0, Math.min(imgH - baseCropH, baseCropY - pageOffPxY - (offset.y / scale)));
+        canvasEl.dataset.renderScale = scale;
 
         ctx.save();
         ctx.drawImage(fullImg, srcX, srcY, baseCropW, baseCropH, 0, renderY, w, renderH);
@@ -4056,13 +4120,28 @@
       let isDragging = false;
       let startX = 0, startY = 0;
       let initialOffset = { x: 0, y: 0 };
+      let initialPageOffset = { dx: 0, dy: 0 };
+      let dragImgW = 0, dragImgH = 0, dragScale = 0;
+      let dragMovedGlobal = false;
 
       windowEl.addEventListener('mousedown', (e) => {
         if (e.button !== 0) return;
         isDragging = true;
+        dragMovedGlobal = false;
         startX = e.clientX;
         startY = e.clientY;
-        initialOffset = { ...(appState.s2.tileOffsets[studentIdx] || { x: 0, y: 0 }) };
+        if (appState.s2.isGlobalOffsetMode) {
+          // ★ 全体ずらしモード: ドラッグ量を「画像に対する割合」へ換算するための基準を保持
+          initialPageOffset = getStudentPageOffset(student, question.page || 1);
+          const pageIndex = (question.page || 1) - 1;
+          const img = student.fullPageImgElements && student.fullPageImgElements[pageIndex];
+          dragImgW = img ? (img.naturalWidth || img.width || 0) : 0;
+          dragImgH = img ? (img.naturalHeight || img.height || 0) : 0;
+          const canvasEl = windowEl.querySelector('.tile-canvas');
+          dragScale = canvasEl ? (parseFloat(canvasEl.dataset.renderScale) || 0) : 0;
+        } else {
+          initialOffset = { ...(appState.s2.tileOffsets[studentIdx] || { x: 0, y: 0 }) };
+        }
         appState.s2.activeStudentIndex = studentIdx;
         highlightS2ActiveCard();
         e.stopPropagation();
@@ -4070,15 +4149,35 @@
 
       window.addEventListener('mousemove', (e) => {
         if (!isDragging) return;
+        const canvasEl = windowEl.querySelector('.tile-canvas');
+        if (appState.s2.isGlobalOffsetMode) {
+          if (!dragImgW || !dragImgH || !dragScale) return;
+          dragMovedGlobal = true;
+          // 画面px → 表示倍率で割り戻して元画像px → 割合へ換算（符号は drawPeekingTile の合成と一致）
+          const ndx = initialPageOffset.dx - ((e.clientX - startX) / dragScale) / dragImgW;
+          const ndy = initialPageOffset.dy - ((e.clientY - startY) / dragScale) / dragImgH;
+          setStudentPageOffset(student, question.page || 1, ndx, ndy);
+          if (canvasEl) drawPeekingTile(canvasEl, student, question, appState.s2.tileOffsets[studentIdx] || { x: 0, y: 0 });
+          updateOffsetPanel();
+          return;
+        }
         appState.s2.tileOffsets[studentIdx] = {
           x: initialOffset.x + (e.clientX - startX),
           y: initialOffset.y + (e.clientY - startY)
         };
-        const canvasEl = windowEl.querySelector('.tile-canvas');
         if (canvasEl) drawPeekingTile(canvasEl, student, question, appState.s2.tileOffsets[studentIdx]);
       });
 
-      window.addEventListener('mouseup', () => { isDragging = false; });
+      window.addEventListener('mouseup', () => {
+        if (isDragging && dragMovedGlobal) {
+          // 全体ずらしは他の設問タイル・拡大表示にも効くため全体を再描画して保存
+          renderS2Tiles();
+          if (appState.s2.isSingleZoomMode) renderSingleZoomCanvas();
+          triggerAutoSave();
+        }
+        isDragging = false;
+        dragMovedGlobal = false;
+      });
       windowEl.addEventListener('dblclick', (e) => {
         e.stopPropagation();
         appState.s2.tileOffsets[studentIdx] = { x: 0, y: 0 };
@@ -4097,6 +4196,206 @@
         } else {
           card.classList.remove('active-card');
         }
+      });
+      updateOffsetPanel();
+    }
+
+    // ================= ★ 全体ずらし（生徒×ページ）・枠拡縮（生徒×設問） =================
+    // 全体ずらし: student.pageOffsets = { [pageNum]: { dx, dy } }（単位は画像に対する割合。dx>0 で答案画像が右へ動く）
+    // 枠拡縮: student.cropScales = { [questionId]: scale }（枠中心基準の倍率）
+    const OFFSET_LIMIT = 0.25; // 全体ずらしの上限（画像の±25%）
+    const CROP_SCALE_MIN = 0.5;
+    const CROP_SCALE_MAX = 2.0;
+
+    function clampPageOffsetValue(v) {
+      return Math.max(-OFFSET_LIMIT, Math.min(OFFSET_LIMIT, v));
+    }
+
+    function getStudentPageOffset(student, pageNum) {
+      if (!student) return { dx: 0, dy: 0 };
+      if (!student.pageOffsets) student.pageOffsets = {};
+      const off = student.pageOffsets[pageNum];
+      return off ? { dx: off.dx || 0, dy: off.dy || 0 } : { dx: 0, dy: 0 };
+    }
+
+    function setStudentPageOffset(student, pageNum, dx, dy) {
+      if (!student) return;
+      if (!student.pageOffsets) student.pageOffsets = {};
+      student.pageOffsets[pageNum] = {
+        dx: +clampPageOffsetValue(dx).toFixed(5),
+        dy: +clampPageOffsetValue(dy).toFixed(5)
+      };
+    }
+
+    function getStudentCropScale(student, question) {
+      if (!student || !question) return 1;
+      if (!student.cropScales) student.cropScales = {};
+      const s = student.cropScales[question.id];
+      return (typeof s === 'number' && s >= CROP_SCALE_MIN && s <= CROP_SCALE_MAX) ? s : 1;
+    }
+
+    function setStudentCropScale(student, question, scale) {
+      if (!student || !question) return;
+      if (!student.cropScales) student.cropScales = {};
+      const s = Math.max(CROP_SCALE_MIN, Math.min(CROP_SCALE_MAX, scale));
+      if (Math.abs(s - 1) < 0.0005) {
+        delete student.cropScales[question.id];
+      } else {
+        student.cropScales[question.id] = +s.toFixed(3);
+      }
+    }
+
+    // --- 全体ずらし・枠調整パネル ---
+    const s2OffsetTargetEl = document.getElementById('s2-offset-target');
+    const s2OffsetModeBtn = document.getElementById('s2-offset-mode-btn');
+    const s2OffsetDxVal = document.getElementById('s2-offset-dx-val');
+    const s2OffsetDyVal = document.getElementById('s2-offset-dy-val');
+    const s2OffsetDxInput = document.getElementById('s2-offset-dx-input');
+    const s2OffsetDyInput = document.getElementById('s2-offset-dy-input');
+    const s2CropScaleVal = document.getElementById('s2-crop-scale-val');
+
+    // パネルの対象（選択中の生徒・現在の設問・その設問のページ）
+    function getOffsetPanelTarget() {
+      const student = appState.s2.students[appState.s2.activeStudentIndex];
+      const curQ = appState.s2.questions[appState.s2.currentQIndex];
+      if (!student || !curQ) return null;
+      return { student, curQ, pageNum: curQ.page || 1 };
+    }
+
+    function formatOffsetPct(v) {
+      return `${v >= 0 ? '+' : ''}${(v * 100).toFixed(1)}%`;
+    }
+
+    function updateOffsetPanel() {
+      if (!s2OffsetTargetEl) return;
+      const t = getOffsetPanelTarget();
+      if (s2OffsetModeBtn) {
+        if (appState.s2.isGlobalOffsetMode) {
+          s2OffsetModeBtn.innerHTML = '<i class="fa-solid fa-hand-pointer mr-1"></i>全体ずらしモード: ON';
+          s2OffsetModeBtn.className = 'px-2 py-0.5 rounded-lg text-[11px] font-bold bg-teal-600 hover:bg-teal-500 text-white border border-teal-400 transition shadow';
+        } else {
+          s2OffsetModeBtn.innerHTML = '<i class="fa-solid fa-hand-pointer mr-1"></i>全体ずらしモード: OFF';
+          s2OffsetModeBtn.className = 'px-2 py-0.5 rounded-lg text-[11px] font-bold bg-slate-900 hover:bg-slate-700 text-slate-300 border border-slate-600 transition shadow';
+        }
+      }
+      if (!t) {
+        s2OffsetTargetEl.textContent = '対象: -';
+        if (s2OffsetDxVal) s2OffsetDxVal.textContent = '+0.0%';
+        if (s2OffsetDyVal) s2OffsetDyVal.textContent = '+0.0%';
+        if (s2CropScaleVal) s2CropScaleVal.textContent = '100%';
+        return;
+      }
+      const off = getStudentPageOffset(t.student, t.pageNum);
+      s2OffsetTargetEl.textContent = `対象: #${t.student.studentNum} ${t.student.name || ''} / P.${t.pageNum} ・ ${t.curQ.name}`;
+      if (s2OffsetDxVal) s2OffsetDxVal.textContent = formatOffsetPct(off.dx);
+      if (s2OffsetDyVal) s2OffsetDyVal.textContent = formatOffsetPct(off.dy);
+      if (s2OffsetDxInput && document.activeElement !== s2OffsetDxInput) s2OffsetDxInput.value = (off.dx * 100).toFixed(1);
+      if (s2OffsetDyInput && document.activeElement !== s2OffsetDyInput) s2OffsetDyInput.value = (off.dy * 100).toFixed(1);
+      if (s2CropScaleVal) s2CropScaleVal.textContent = `${Math.round(getStudentCropScale(t.student, t.curQ) * 100)}%`;
+    }
+
+    // 調整変更後の再描画＋保存
+    function refreshAfterAdjustChange() {
+      renderS2Tiles();
+      if (appState.s2.isSingleZoomMode) renderSingleZoomCanvas();
+      updateOffsetPanel();
+      triggerAutoSave();
+    }
+
+    if (s2OffsetModeBtn) {
+      s2OffsetModeBtn.addEventListener('click', () => {
+        appState.s2.isGlobalOffsetMode = !appState.s2.isGlobalOffsetMode;
+        updateOffsetPanel();
+        renderS2Tiles();
+      });
+    }
+
+    document.querySelectorAll('.s2-offset-nudge').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const t = getOffsetPanelTarget();
+        if (!t) return;
+        const cur = getStudentPageOffset(t.student, t.pageNum);
+        setStudentPageOffset(t.student, t.pageNum, cur.dx + parseFloat(btn.dataset.dx), cur.dy + parseFloat(btn.dataset.dy));
+        refreshAfterAdjustChange();
+      });
+    });
+
+    const s2OffsetApplyInputBtn = document.getElementById('s2-offset-apply-input-btn');
+    if (s2OffsetApplyInputBtn) {
+      s2OffsetApplyInputBtn.addEventListener('click', () => {
+        const t = getOffsetPanelTarget();
+        if (!t) return;
+        const dx = parseFloat(s2OffsetDxInput.value);
+        const dy = parseFloat(s2OffsetDyInput.value);
+        setStudentPageOffset(t.student, t.pageNum, isNaN(dx) ? 0 : dx / 100, isNaN(dy) ? 0 : dy / 100);
+        refreshAfterAdjustChange();
+      });
+    }
+    [s2OffsetDxInput, s2OffsetDyInput].forEach(inp => {
+      if (inp) inp.addEventListener('keydown', (e) => e.stopPropagation());
+    });
+
+    const s2CropScaleUpBtn = document.getElementById('s2-crop-scale-up-btn');
+    if (s2CropScaleUpBtn) {
+      s2CropScaleUpBtn.addEventListener('click', () => {
+        const t = getOffsetPanelTarget();
+        if (!t) return;
+        setStudentCropScale(t.student, t.curQ, getStudentCropScale(t.student, t.curQ) * 1.1);
+        refreshAfterAdjustChange();
+      });
+    }
+    const s2CropScaleDownBtn = document.getElementById('s2-crop-scale-down-btn');
+    if (s2CropScaleDownBtn) {
+      s2CropScaleDownBtn.addEventListener('click', () => {
+        const t = getOffsetPanelTarget();
+        if (!t) return;
+        setStudentCropScale(t.student, t.curQ, getStudentCropScale(t.student, t.curQ) / 1.1);
+        refreshAfterAdjustChange();
+      });
+    }
+    const s2CropScaleResetBtn = document.getElementById('s2-crop-scale-reset-btn');
+    if (s2CropScaleResetBtn) {
+      s2CropScaleResetBtn.addEventListener('click', () => {
+        const t = getOffsetPanelTarget();
+        if (!t) return;
+        setStudentCropScale(t.student, t.curQ, 1);
+        refreshAfterAdjustChange();
+      });
+    }
+
+    const s2OffsetResetStudentBtn = document.getElementById('s2-offset-reset-student-btn');
+    if (s2OffsetResetStudentBtn) {
+      s2OffsetResetStudentBtn.addEventListener('click', () => {
+        const t = getOffsetPanelTarget();
+        if (!t) return;
+        if (t.student.pageOffsets) delete t.student.pageOffsets[t.pageNum];
+        setStudentCropScale(t.student, t.curQ, 1);
+        refreshAfterAdjustChange();
+      });
+    }
+
+    const s2OffsetApplyAllBtn = document.getElementById('s2-offset-apply-all-btn');
+    if (s2OffsetApplyAllBtn) {
+      s2OffsetApplyAllBtn.addEventListener('click', () => {
+        const t = getOffsetPanelTarget();
+        if (!t) return;
+        const srcOff = getStudentPageOffset(t.student, t.pageNum);
+        if (!confirm(`#${t.student.studentNum} の全体ずらし（dx ${formatOffsetPct(srcOff.dx)} / dy ${formatOffsetPct(srcOff.dy)}）を、全生徒の P.${t.pageNum} に適用しますか？`)) return;
+        appState.s2.students.forEach(std => setStudentPageOffset(std, t.pageNum, srcOff.dx, srcOff.dy));
+        refreshAfterAdjustChange();
+      });
+    }
+
+    const s2OffsetResetPageBtn = document.getElementById('s2-offset-reset-page-btn');
+    if (s2OffsetResetPageBtn) {
+      s2OffsetResetPageBtn.addEventListener('click', () => {
+        const t = getOffsetPanelTarget();
+        if (!t) return;
+        if (!confirm(`全生徒の P.${t.pageNum} の全体ずらしをリセットしますか？`)) return;
+        appState.s2.students.forEach(std => {
+          if (std.pageOffsets) delete std.pageOffsets[t.pageNum];
+        });
+        refreshAfterAdjustChange();
       });
     }
 
@@ -4438,14 +4737,19 @@
       const imgW = img.naturalWidth;
       const imgH = img.naturalHeight;
 
-      const qPixelW = Math.max(50, norm.w * imgW);
-      const qPixelH = Math.max(50, norm.h * imgH);
+      // ★ 枠拡縮と全体ずらしを初期フォーカスにも反映（答案の見える位置に合わせる）
+      const focusStudent = appState.s2.students[appState.s2.activeStudentIndex];
+      const focusCropScale = isCurQPage ? getStudentCropScale(focusStudent, curQ) : 1;
+      const focusPageOff = isCurQPage ? getStudentPageOffset(focusStudent, appState.s2.modalViewPage) : { dx: 0, dy: 0 };
+
+      const qPixelW = Math.max(50, norm.w * imgW * focusCropScale);
+      const qPixelH = Math.max(50, norm.h * imgH * focusCropScale);
 
       const targetScale = Math.min((vw * 0.8) / qPixelW, (vh * 0.8) / qPixelH, 3.0);
       singleTransform.scale = Math.max(0.2, Math.min(4.0, targetScale));
 
-      const qCenterX = (norm.x + norm.w / 2) * imgW;
-      const qCenterY = (norm.y + norm.h / 2) * imgH;
+      const qCenterX = (norm.x + norm.w / 2) * imgW + focusPageOff.dx * imgW;
+      const qCenterY = (norm.y + norm.h / 2) * imgH + focusPageOff.dy * imgH;
 
       singleTransform.panX = Math.round(vw / 2 - qCenterX * singleTransform.scale);
       singleTransform.panY = Math.round(vh / 2 - qCenterY * singleTransform.scale);
@@ -4632,13 +4936,18 @@
       singleZoomCtx.translate(singleTransform.panX, singleTransform.panY);
       singleZoomCtx.scale(singleTransform.scale, singleTransform.scale);
 
+      // ★ 全体ずらし: 用紙画像とスタンプだけを平行移動（設問枠ガイドはテンプレート基準で固定）
+      const student = appState.s2.students[appState.s2.activeStudentIndex];
+      const pageOff = getStudentPageOffset(student, appState.s2.modalViewPage);
+      singleZoomCtx.save();
+      singleZoomCtx.translate(pageOff.dx * img.naturalWidth, pageOff.dy * img.naturalHeight);
+
       // ① 用紙画像の描画
       singleZoomCtx.fillStyle = '#ffffff';
       singleZoomCtx.fillRect(0, 0, img.naturalWidth, img.naturalHeight);
       singleZoomCtx.drawImage(img, 0, 0);
 
       // ② 生徒のスタンプ・書き込み描画
-      const student = appState.s2.students[appState.s2.activeStudentIndex];
       if (student && student.annotations) {
         student.annotations.filter(a => a.page === appState.s2.modalViewPage).forEach(annot => {
           drawSingleAnnotation(singleZoomCtx, annot, img.naturalWidth, img.naturalHeight);
@@ -4658,13 +4967,16 @@
         }, img.naturalWidth, img.naturalHeight);
       }
 
-      // ④ 設問フォーカス枠のガイド描画
+      singleZoomCtx.restore(); // ★ 全体ずらしの平行移動を解除（ガイド枠は固定）
+
+      // ④ 設問フォーカス枠のガイド描画（★ 枠拡縮は枠中心基準で反映）
       const curQ = appState.s2.questions[appState.s2.currentQIndex];
       if (curQ && (curQ.page || 1) === appState.s2.modalViewPage && curQ.normalized) {
-        const qx = curQ.normalized.x * img.naturalWidth;
-        const qy = curQ.normalized.y * img.naturalHeight;
-        const qw = curQ.normalized.w * img.naturalWidth;
-        const qh = curQ.normalized.h * img.naturalHeight;
+        const cropScale = getStudentCropScale(student, curQ);
+        const qw = curQ.normalized.w * img.naturalWidth * cropScale;
+        const qh = curQ.normalized.h * img.naturalHeight * cropScale;
+        const qx = (curQ.normalized.x + curQ.normalized.w / 2) * img.naturalWidth - qw / 2;
+        const qy = (curQ.normalized.y + curQ.normalized.h / 2) * img.naturalHeight - qh / 2;
 
         singleZoomCtx.strokeStyle = 'rgba(99, 102, 241, 0.75)';
         singleZoomCtx.lineWidth = Math.max(2, Math.round(3 / singleTransform.scale));
@@ -4781,9 +5093,12 @@
       const screenY = clientY - rect.top;
       const paperX = (screenX - singleTransform.panX) / singleTransform.scale;
       const paperY = (screenY - singleTransform.panY) / singleTransform.scale;
+      // ★ 全体ずらし分を差し引く（スタンプは元画像座標で保持し、描画時に画像と一緒にずらす）
+      const stampStudent = appState.s2.students[appState.s2.activeStudentIndex];
+      const stampPageOff = getStudentPageOffset(stampStudent, appState.s2.modalViewPage);
       return {
-        x: Math.max(0, Math.min(1, +(paperX / img.naturalWidth).toFixed(5))),
-        y: Math.max(0, Math.min(1, +(paperY / img.naturalHeight).toFixed(5)))
+        x: Math.max(0, Math.min(1, +(paperX / img.naturalWidth - stampPageOff.dx).toFixed(5))),
+        y: Math.max(0, Math.min(1, +(paperY / img.naturalHeight - stampPageOff.dy).toFixed(5)))
       };
     }
 
@@ -5204,7 +5519,9 @@
               fullPageImgElements: stdImgElements,
               scores1: stdScores1,
               scores2: stdScores2,
-              annotations: []
+              annotations: [],
+              pageOffsets: {},
+              cropScales: {}
             });
           }
 
@@ -5504,7 +5821,7 @@
       setTimeout(() => {
         try {
           const exportData = {
-            version: "7.1.2",
+            version: "7.2.0",
             appName: "でじたる採点くん",
             createdAt: new Date().toISOString(),
             pagesPerStudent: appState.s1.pagesPerStudent,
