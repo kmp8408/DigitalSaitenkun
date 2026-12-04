@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>でじたる採点くん Ver 7.3.2</title>
+  <title>でじたる採点くん Ver 7.3.3</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
@@ -111,7 +111,7 @@
         <i class="fa-solid fa-pen-ruler text-xs"></i>
       </div>
       <span class="font-bold text-sm tracking-wide text-white">でじたる採点くん</span>
-      <span class="text-[10px] bg-slate-800 text-slate-400 px-2 py-0.5 rounded font-mono">Ver 7.3.2</span>
+      <span class="text-[10px] bg-slate-800 text-slate-400 px-2 py-0.5 rounded font-mono">Ver 7.3.3</span>
       <span id="autosave-indicator" class="text-[10px] text-emerald-400 flex items-center space-x-1 ml-2">
         <i class="fa-solid fa-cloud-arrow-up"></i><span>自動保存済</span>
       </span>
@@ -1638,14 +1638,26 @@
 
     // --- テスト詳細データの保存（自動保存） ---
     let autoSaveTimeout = null;
+    let isRestoringSession = false; // セッション復元中は自動保存をスケジュールしない
     function triggerAutoSave() {
       if (!appState.currentTestId) return; // テスト未選択時はスキップ
+      if (isRestoringSession) return; // 復元中はスキップ（切替前の状態が混ざらないように）
+
+      // ★ 予約時点のテストID・メタを捕捉し、発動時に別テストへ切り替わっていたら保存を中止する
+      const scheduledTestId = appState.currentTestId;
+      const scheduledTestMeta = appState.currentTestMeta;
 
       if (autoSaveTimeout) clearTimeout(autoSaveTimeout);
       autosaveIndicator.innerHTML = '<i class="fa-solid fa-spinner animate-spin"></i><span>保存中...</span>';
       autosaveIndicator.className = 'text-[10px] text-amber-400 flex items-center space-x-1 ml-2';
 
       autoSaveTimeout = setTimeout(async () => {
+        if (appState.currentTestId !== scheduledTestId) {
+          // テスト切替済みのため保存を中止（インジケーターは通常表示に戻す）
+          autosaveIndicator.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i><span>自動保存済</span>';
+          autosaveIndicator.className = 'text-[10px] text-emerald-400 flex items-center space-x-1 ml-2';
+          return;
+        }
         try {
           if (!dbInstance) await openDatabase();
           const tx = dbInstance.transaction('autosave', 'readwrite');
@@ -1666,9 +1678,9 @@
 
           // 1. テスト詳細データの保存
           const saveData = {
-            key: appState.currentTestId,
+            key: scheduledTestId,
             updatedAt: new Date().toISOString(),
-            meta: appState.currentTestMeta,
+            meta: scheduledTestMeta,
             s1: {
               pagesPerStudent: appState.s1.pagesPerStudent,
               currentPage: appState.s1.currentPage,
@@ -1703,7 +1715,7 @@
 
           // 2. テスト一覧マスターの進捗・更新日時を同期
           const metaList = await getTestsMetaList();
-          const idx = metaList.findIndex(m => m.id === appState.currentTestId);
+          const idx = metaList.findIndex(m => m.id === scheduledTestId);
           if (idx !== -1) {
             metaList[idx].studentCount = stdCount;
             metaList[idx].questionCount = curQCount;
@@ -1725,6 +1737,27 @@
     // --- 指定テストの読み込み・復元 ---
     async function loadTestSession(testId) {
       showLoading('テストデータを読み込み中...', '用紙・答案データを展開しています...');
+
+      // ★ 切替時の完全リセット：保留中の自動保存を止め、対象テストに束ね直してから状態を空にする
+      //   （前のテストの答案が新しいテストに残ったり、保存時に混ざったりしないように）
+      if (autoSaveTimeout) {
+        clearTimeout(autoSaveTimeout);
+        autoSaveTimeout = null;
+      }
+      isRestoringSession = true;
+      appState.currentTestId = testId;
+      appState.currentTestMeta = { id: testId, name: '名称未設定テスト' };
+      appState.s1.pages = [];
+      appState.s1.boxes = [];
+      appState.s1.selectedIds = [];
+      appState.s1.pagesPerStudent = 1;
+      appState.s1.currentPage = 1;
+      appState.s2.students = [];
+      appState.s2.questions = [];
+      appState.s2.metaBoxes = [];
+      appState.s2.activeStudentIndex = 0;
+      appState.s2.tileOffsets = {};
+
       try {
         if (!dbInstance) await openDatabase();
         const tx = dbInstance.transaction('autosave', 'readonly');
@@ -1734,19 +1767,28 @@
           const data = req.result;
           if (!data) {
             alert('テストデータが見つかりませんでした。');
+            isRestoringSession = false;
             hideLoading();
             return;
           }
 
-          appState.currentTestId = testId;
           appState.currentTestMeta = data.meta || { id: testId, name: '名称未設定テスト' };
 
           // データの復元
           await restoreSessionData(data);
+          isRestoringSession = false;
           hideLoading();
           showGradingWorkspace(); // 採点・枠設定画面へ切り替え
         };
+
+        req.onerror = () => {
+          isRestoringSession = false;
+          hideLoading();
+          console.error('テスト読込エラー:', req.error);
+          alert('テストデータの読み込みに失敗しました。');
+        };
       } catch (err) {
+        isRestoringSession = false;
         hideLoading();
         console.error('テスト読込エラー:', err);
         alert('テストデータの読み込みに失敗しました。');
@@ -1755,69 +1797,90 @@
 
     // データのメモリ展開（白紙化防止・非同期ロード待機）
     async function restoreSessionData(data) {
-      if (data.s1) {
-        appState.s1.pagesPerStudent = data.s1.pagesPerStudent || 1;
-        appState.s1.boxes = data.s1.boxes || [];
-        appState.s1.enableAspect = currentUiMode === 'normal' ? (data.s1.enableAspect !== undefined ? data.s1.enableAspect : false) : false;
+      isRestoringSession = true;
+      try {
+        // ★ 復元前の初期化：保存データに無い項目に前のテストの値が残らないよう、先に空にする
+        appState.s1.pages = [];
+        appState.s1.boxes = [];
+        appState.s1.selectedIds = [];
+        appState.s1.pagesPerStudent = 1;
+        appState.s1.currentPage = 1;
+        appState.s2.students = [];
+        appState.s2.questions = [];
+        appState.s2.metaBoxes = [];
+        appState.s2.activeStudentIndex = 0;
+        appState.s2.tileOffsets = {};
 
-        if (data.s1.pages && data.s1.pages.length > 0) {
-          appState.s1.pages = await Promise.all(data.s1.pages.map(p => {
-            return new Promise((resolve) => {
-              const canvas = document.createElement('canvas');
-              canvas.width = p.width;
-              canvas.height = p.height;
-              const ctx = canvas.getContext('2d');
-              const img = new Image();
-              img.onload = () => {
-                ctx.drawImage(img, 0, 0);
-                resolve({ ...p, canvas: canvas });
-              };
-              img.onerror = () => resolve({ ...p, canvas: canvas });
-              img.src = p.dataUrl;
-            });
-          }));
+        if (data.s1) {
+          appState.s1.pagesPerStudent = data.s1.pagesPerStudent || 1;
+          appState.s1.boxes = data.s1.boxes || [];
+          appState.s1.enableAspect = currentUiMode === 'normal' ? (data.s1.enableAspect !== undefined ? data.s1.enableAspect : false) : false;
 
-          s1EmptyState.classList.add('hidden');
-          renderS1PageTabs();
-          switchS1Page(data.s1.currentPage || 1);
-        } else {
-          appState.s1.pages = [];
-          s1EmptyState.classList.remove('hidden');
-        }
-      }
-
-      if (data.s2) {
-        appState.s2.pagesPerStudent = data.s2.pagesPerStudent || appState.s1.pagesPerStudent;
-        appState.s2.questions = data.s2.questions || [];
-        appState.s2.metaBoxes = data.s2.metaBoxes || [];
-        appState.s2.isDoubleMode = currentUiMode === 'normal' ? !!data.s2.isDoubleMode : false;
-        s2DoubleModeToggle.checked = appState.s2.isDoubleMode;
-        if (data.s2.gridSize) {
-          applyTileSize(data.s2.gridSize);
-        }
-
-        if (data.s2.studentsSummary && data.s2.studentsSummary.length > 0) {
-          appState.s2.students = await Promise.all(data.s2.studentsSummary.map(async (std) => {
-            const elements = await Promise.all((std.fullPageImages || []).map(url => {
-              return new Promise((res) => {
+          if (data.s1.pages && data.s1.pages.length > 0) {
+            appState.s1.pages = await Promise.all(data.s1.pages.map(p => {
+              return new Promise((resolve) => {
+                const canvas = document.createElement('canvas');
+                canvas.width = p.width;
+                canvas.height = p.height;
+                const ctx = canvas.getContext('2d');
                 const img = new Image();
-                img.onload = () => res(img);
-                img.onerror = () => res(img);
-                img.src = url;
+                img.onload = () => {
+                  ctx.drawImage(img, 0, 0);
+                  resolve({ ...p, canvas: canvas });
+                };
+                img.onerror = () => resolve({ ...p, canvas: canvas });
+                img.src = p.dataUrl;
               });
             }));
-            return { ...std, fullPageImgElements: elements, annotations: std.annotations || [], pageOffsets: std.pageOffsets || {}, cropScales: std.cropScales || {} };
-          }));
 
-          syncStep1ToStep2();
-          initS2QuestionSelect();
-          switchTab(2);
-          renderS2Tiles();
-          updateS2Progress();
+            s1EmptyState.classList.add('hidden');
+            renderS1PageTabs();
+            switchS1Page(data.s1.currentPage || 1);
+          } else {
+            appState.s1.pages = [];
+            s1EmptyState.classList.remove('hidden');
+          }
         } else {
-          appState.s2.students = [];
+          s1EmptyState.classList.remove('hidden');
+        }
+
+        if (data.s2) {
+          appState.s2.pagesPerStudent = data.s2.pagesPerStudent || appState.s1.pagesPerStudent;
+          appState.s2.questions = data.s2.questions || [];
+          appState.s2.metaBoxes = data.s2.metaBoxes || [];
+          appState.s2.isDoubleMode = currentUiMode === 'normal' ? !!data.s2.isDoubleMode : false;
+          s2DoubleModeToggle.checked = appState.s2.isDoubleMode;
+          if (data.s2.gridSize) {
+            applyTileSize(data.s2.gridSize);
+          }
+
+          if (data.s2.studentsSummary && data.s2.studentsSummary.length > 0) {
+            appState.s2.students = await Promise.all(data.s2.studentsSummary.map(async (std) => {
+              const elements = await Promise.all((std.fullPageImages || []).map(url => {
+                return new Promise((res) => {
+                  const img = new Image();
+                  img.onload = () => res(img);
+                  img.onerror = () => res(img);
+                  img.src = url;
+                });
+              }));
+              return { ...std, fullPageImgElements: elements, annotations: std.annotations || [], pageOffsets: std.pageOffsets || {}, cropScales: std.cropScales || {} };
+            }));
+
+            syncStep1ToStep2();
+            initS2QuestionSelect();
+            switchTab(2);
+            renderS2Tiles();
+            updateS2Progress();
+          } else {
+            appState.s2.students = [];
+            switchTab(1);
+          }
+        } else {
           switchTab(1);
         }
+      } finally {
+        isRestoringSession = false;
       }
     }
 
@@ -5877,7 +5940,7 @@
       setTimeout(() => {
         try {
           const exportData = {
-            version: "7.3.2",
+            version: "7.3.3",
             appName: "でじたる採点くん",
             createdAt: new Date().toISOString(),
             pagesPerStudent: appState.s1.pagesPerStudent,
