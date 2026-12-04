@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>でじたる採点くん Ver 7.3.0</title>
+  <title>でじたる採点くん Ver 7.3.1</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
@@ -111,7 +111,7 @@
         <i class="fa-solid fa-pen-ruler text-xs"></i>
       </div>
       <span class="font-bold text-sm tracking-wide text-white">でじたる採点くん</span>
-      <span class="text-[10px] bg-slate-800 text-slate-400 px-2 py-0.5 rounded font-mono">Ver 7.3.0</span>
+      <span class="text-[10px] bg-slate-800 text-slate-400 px-2 py-0.5 rounded font-mono">Ver 7.3.1</span>
       <span id="autosave-indicator" class="text-[10px] text-emerald-400 flex items-center space-x-1 ml-2">
         <i class="fa-solid fa-cloud-arrow-up"></i><span>自動保存済</span>
       </span>
@@ -4171,8 +4171,8 @@
 
       window.addEventListener('mouseup', () => {
         if (isDragging && dragMovedGlobal) {
-          // 全体ずらしは他の設問タイル・拡大表示にも効くため全体を再描画して保存
-          renderS2Tiles();
+          // 全体ずらしの反映は対象タイルの再描画＋拡大表示の再描画で足りる（グリッド再構築はしない）
+          redrawS2Tile(studentIdx);
           if (appState.s2.isSingleZoomMode) renderSingleZoomCanvas();
           triggerAutoSave();
         }
@@ -4295,9 +4295,42 @@
       if (s2CropScaleVal) s2CropScaleVal.textContent = `${Math.round(getStudentCropScale(t.student, t.curQ) * 100)}%`;
     }
 
-    // 調整変更後の再描画＋保存
-    function refreshAfterAdjustChange() {
-      renderS2Tiles();
+    // ★ ちらつき対策: 既存DOMのまま対象生徒のタイルだけを再描画する（グリッド再構築はしない）
+    function redrawS2Tile(studentIdx) {
+      const std = appState.s2.students[studentIdx];
+      const curQ = appState.s2.questions[appState.s2.currentQIndex];
+      if (!std || !curQ) return;
+      const card = s2TilesGrid.querySelector(`.student-card[data-index="${studentIdx}"]`);
+      if (!card) return;
+      const tileCanvas = card.querySelector('.tile-canvas');
+      if (!tileCanvas) return;
+      const offset = appState.s2.tileOffsets[studentIdx] || { x: 0, y: 0 };
+      drawPeekingTile(tileCanvas, std, curQ, offset);
+      const pageOff = getStudentPageOffset(std, curQ.page || 1);
+      const hasPageOff = pageOff.dx !== 0 || pageOff.dy !== 0;
+      const cropScalePct = Math.round(getStudentCropScale(std, curQ) * 100);
+      const badgeEl = card.querySelector('.peeking-window > div');
+      if (badgeEl) {
+        badgeEl.textContent = appState.s2.isGlobalOffsetMode
+          ? '全体ずらし中'
+          : ((hasPageOff ? '全体ずらし済' : (offset.x !== 0 || offset.y !== 0 ? 'ずらし中' : 'ドラッグ可')) + (cropScalePct !== 100 ? ` / 枠${cropScalePct}%` : ''));
+      }
+    }
+
+    // ★ ちらつき対策: DOMは作り直さず、表示中の全タイルの描画だけを更新する（スクロール位置を維持）
+    function redrawAllS2Tiles() {
+      s2TilesGrid.querySelectorAll('.student-card').forEach(card => {
+        redrawS2Tile(parseInt(card.dataset.index, 10));
+      });
+    }
+
+    // 調整変更後の再描画＋保存（通常は対象生徒のタイルだけ再描画。全員適用時は allTiles=true で全タイル再描画）
+    function refreshAfterAdjustChange(allTiles = false) {
+      if (allTiles) {
+        redrawAllS2Tiles();
+      } else {
+        redrawS2Tile(appState.s2.activeStudentIndex);
+      }
       if (appState.s2.isSingleZoomMode) renderSingleZoomCanvas();
       updateOffsetPanel();
       triggerAutoSave();
@@ -4383,7 +4416,7 @@
         const srcOff = getStudentPageOffset(t.student, t.pageNum);
         if (!confirm(`#${t.student.studentNum} の全体ずらし（dx ${formatOffsetPct(srcOff.dx)} / dy ${formatOffsetPct(srcOff.dy)}）を、全生徒の P.${t.pageNum} に適用しますか？`)) return;
         appState.s2.students.forEach(std => setStudentPageOffset(std, t.pageNum, srcOff.dx, srcOff.dy));
-        refreshAfterAdjustChange();
+        refreshAfterAdjustChange(true);
       });
     }
 
@@ -4395,7 +4428,7 @@
         const srcScale = getStudentCropScale(t.student, t.curQ);
         if (!confirm(`#${t.student.studentNum} の枠の拡縮（${Math.round(srcScale * 100)}%）を、全生徒の「${t.curQ.name}」に適用しますか？`)) return;
         appState.s2.students.forEach(std => setStudentCropScale(std, t.curQ, srcScale));
-        refreshAfterAdjustChange();
+        refreshAfterAdjustChange(true);
       });
     }
 
@@ -4408,7 +4441,7 @@
         appState.s2.students.forEach(std => {
           if (std.pageOffsets) delete std.pageOffsets[t.pageNum];
         });
-        refreshAfterAdjustChange();
+        refreshAfterAdjustChange(true);
       });
     }
 
@@ -5834,7 +5867,7 @@
       setTimeout(() => {
         try {
           const exportData = {
-            version: "7.3.0",
+            version: "7.3.1",
             appName: "でじたる採点くん",
             createdAt: new Date().toISOString(),
             pagesPerStudent: appState.s1.pagesPerStudent,
