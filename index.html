@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>でじたる採点くん Ver 7.2.0</title>
+  <title>でじたる採点くん Ver 7.3.0</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
@@ -111,7 +111,7 @@
         <i class="fa-solid fa-pen-ruler text-xs"></i>
       </div>
       <span class="font-bold text-sm tracking-wide text-white">でじたる採点くん</span>
-      <span class="text-[10px] bg-slate-800 text-slate-400 px-2 py-0.5 rounded font-mono">Ver 7.2.0</span>
+      <span class="text-[10px] bg-slate-800 text-slate-400 px-2 py-0.5 rounded font-mono">Ver 7.3.0</span>
       <span id="autosave-indicator" class="text-[10px] text-emerald-400 flex items-center space-x-1 ml-2">
         <i class="fa-solid fa-cloud-arrow-up"></i><span>自動保存済</span>
       </span>
@@ -647,7 +647,7 @@
     </div>
 
     <!-- ★ 全体ずらし・枠拡縮パネル（Step 2 採点中の答案ズレ補正） -->
-    <div id="s2-offset-panel" class="bg-slate-800/95 border-b border-teal-900/60 px-4 py-1.5 flex items-center flex-wrap gap-x-3 gap-y-1 shrink-0 z-10 shadow">
+    <div id="s2-offset-panel" class="normal-mode-only bg-slate-800/95 border-b border-teal-900/60 px-4 py-1.5 flex items-center flex-wrap gap-x-3 gap-y-1 shrink-0 z-10 shadow hidden">
       <span class="text-[11px] font-bold text-teal-300 flex items-center">
         <i class="fa-solid fa-arrows-up-down-left-right mr-1"></i>全体ずらし・枠調整
       </span>
@@ -681,6 +681,7 @@
       <div class="flex items-center space-x-1">
         <button type="button" id="s2-offset-reset-student-btn" class="px-2 py-0.5 rounded bg-slate-900 hover:bg-slate-700 border border-slate-600 text-slate-200 text-[11px] font-bold transition" title="選択中の生徒の、このページの全体ずらしと現在の設問の枠拡縮をリセット">この生徒のリセット</button>
         <button type="button" id="s2-offset-apply-all-btn" class="px-2 py-0.5 rounded bg-slate-900 hover:bg-slate-700 border border-slate-600 text-slate-200 text-[11px] font-bold transition" title="選択中の生徒の全体ずらしを、全生徒の同じページへコピー">全員に同じズレを適用</button>
+        <button type="button" id="s2-crop-scale-apply-all-btn" class="px-2 py-0.5 rounded bg-slate-900 hover:bg-slate-700 border border-slate-600 text-slate-200 text-[11px] font-bold transition" title="選択中の生徒の枠の拡縮を、全生徒の同じ設問へコピー">全員に同じ拡縮を適用</button>
         <button type="button" id="s2-offset-reset-page-btn" class="px-2 py-0.5 rounded bg-slate-900 hover:bg-slate-700 border border-rose-800 text-rose-300 text-[11px] font-bold transition" title="全生徒の、このページの全体ずらしをリセット">このページの全員リセット</button>
       </div>
     </div>
@@ -1320,7 +1321,7 @@
         if (isNormal) {
           el.classList.remove('hidden');
           if (el.id === 's1-aspect-switch-container' || el.id === 's1-aspect-summary-container' || 
-              el.id === 's2-double-stream-container' || el.id === 's2-current-stream-container') {
+              el.id === 's2-double-stream-container' || el.id === 's2-current-stream-container' || el.id === 's2-offset-panel') {
             el.classList.add('flex');
           }
         } else {
@@ -4153,9 +4154,9 @@
         if (appState.s2.isGlobalOffsetMode) {
           if (!dragImgW || !dragImgH || !dragScale) return;
           dragMovedGlobal = true;
-          // 画面px → 表示倍率で割り戻して元画像px → 割合へ換算（符号は drawPeekingTile の合成と一致）
-          const ndx = initialPageOffset.dx - ((e.clientX - startX) / dragScale) / dragImgW;
-          const ndy = initialPageOffset.dy - ((e.clientY - startY) / dragScale) / dragImgH;
+          // 画面px → 表示倍率で割り戻して元画像px → 割合へ換算（ドラッグ方向へ答案が付いてくるよう加算。dx>0 で答案画像が右へ動く規約と一致）
+          const ndx = initialPageOffset.dx + ((e.clientX - startX) / dragScale) / dragImgW;
+          const ndy = initialPageOffset.dy + ((e.clientY - startY) / dragScale) / dragImgH;
           setStudentPageOffset(student, question.page || 1, ndx, ndy);
           if (canvasEl) drawPeekingTile(canvasEl, student, question, appState.s2.tileOffsets[studentIdx] || { x: 0, y: 0 });
           updateOffsetPanel();
@@ -4382,6 +4383,18 @@
         const srcOff = getStudentPageOffset(t.student, t.pageNum);
         if (!confirm(`#${t.student.studentNum} の全体ずらし（dx ${formatOffsetPct(srcOff.dx)} / dy ${formatOffsetPct(srcOff.dy)}）を、全生徒の P.${t.pageNum} に適用しますか？`)) return;
         appState.s2.students.forEach(std => setStudentPageOffset(std, t.pageNum, srcOff.dx, srcOff.dy));
+        refreshAfterAdjustChange();
+      });
+    }
+
+    const s2CropScaleApplyAllBtn = document.getElementById('s2-crop-scale-apply-all-btn');
+    if (s2CropScaleApplyAllBtn) {
+      s2CropScaleApplyAllBtn.addEventListener('click', () => {
+        const t = getOffsetPanelTarget();
+        if (!t) return;
+        const srcScale = getStudentCropScale(t.student, t.curQ);
+        if (!confirm(`#${t.student.studentNum} の枠の拡縮（${Math.round(srcScale * 100)}%）を、全生徒の「${t.curQ.name}」に適用しますか？`)) return;
+        appState.s2.students.forEach(std => setStudentCropScale(std, t.curQ, srcScale));
         refreshAfterAdjustChange();
       });
     }
@@ -5821,7 +5834,7 @@
       setTimeout(() => {
         try {
           const exportData = {
-            version: "7.2.0",
+            version: "7.3.0",
             appName: "でじたる採点くん",
             createdAt: new Date().toISOString(),
             pagesPerStudent: appState.s1.pagesPerStudent,
