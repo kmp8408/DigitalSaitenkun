@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>でじたる採点くん Ver 7.3.3</title>
+  <title>でじたる採点くん Ver 7.3.4</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
@@ -111,7 +111,7 @@
         <i class="fa-solid fa-pen-ruler text-xs"></i>
       </div>
       <span class="font-bold text-sm tracking-wide text-white">でじたる採点くん</span>
-      <span class="text-[10px] bg-slate-800 text-slate-400 px-2 py-0.5 rounded font-mono">Ver 7.3.3</span>
+      <span class="text-[10px] bg-slate-800 text-slate-400 px-2 py-0.5 rounded font-mono">Ver 7.3.4</span>
       <span id="autosave-indicator" class="text-[10px] text-emerald-400 flex items-center space-x-1 ml-2">
         <i class="fa-solid fa-cloud-arrow-up"></i><span>自動保存済</span>
       </span>
@@ -5821,10 +5821,18 @@
               const score = std.scores1[q.id];
               if (score !== null && score !== undefined) {
                 const norm = q.normalized || { x: 0.1, y: 0.1, w: 0.25, h: 0.05 };
-                const qx = norm.x * drawCanvas.width;
-                const qy = norm.y * drawCanvas.height;
-                const qw = norm.w * drawCanvas.width;
-                const qh = norm.h * drawCanvas.height;
+                // ★ 全体ずらし・枠拡縮を印字位置へ反映（drawPeekingTile の切り出し補正と対応させる）
+                // 拡縮：枠中心を固定して qw / qh に cropScale を掛け、中心から qx / qy を逆算する
+                const cropScale = getStudentCropScale(std, q);
+                const frameCX = (norm.x + norm.w / 2) * drawCanvas.width;
+                const frameCY = (norm.y + norm.h / 2) * drawCanvas.height;
+                const qw = norm.w * cropScale * drawCanvas.width;
+                const qh = norm.h * cropScale * drawCanvas.height;
+                // ずらし：補正表示では答案が +(dx, dy) 動いて見える（srcX = baseCropX - dx * imgW の合成のため）
+                // → 生画像上の実際の解答欄はテンプレート枠から -(dx, dy) の位置にあるので、枠全体をその分だけ平行移動する
+                const pageOff = getStudentPageOffset(std, p);
+                const qx = frameCX - qw / 2 - pageOff.dx * drawCanvas.width;
+                const qy = frameCY - qh / 2 - pageOff.dy * drawCanvas.height;
 
                 const markCenterX = qx + qw - Math.min(qw * 0.25, 45);
                 const markCenterY = qy + Math.min(qh * 0.5, 35);
@@ -5940,7 +5948,7 @@
       setTimeout(() => {
         try {
           const exportData = {
-            version: "7.3.3",
+            version: "7.3.4",
             appName: "でじたる採点くん",
             createdAt: new Date().toISOString(),
             pagesPerStudent: appState.s1.pagesPerStudent,
