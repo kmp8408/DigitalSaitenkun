@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>でじたる採点くん Ver 7.3.1</title>
+  <title>でじたる採点くん Ver 7.3.2</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
@@ -111,7 +111,7 @@
         <i class="fa-solid fa-pen-ruler text-xs"></i>
       </div>
       <span class="font-bold text-sm tracking-wide text-white">でじたる採点くん</span>
-      <span class="text-[10px] bg-slate-800 text-slate-400 px-2 py-0.5 rounded font-mono">Ver 7.3.1</span>
+      <span class="text-[10px] bg-slate-800 text-slate-400 px-2 py-0.5 rounded font-mono">Ver 7.3.2</span>
       <span id="autosave-indicator" class="text-[10px] text-emerald-400 flex items-center space-x-1 ml-2">
         <i class="fa-solid fa-cloud-arrow-up"></i><span>自動保存済</span>
       </span>
@@ -651,9 +651,10 @@
       <span class="text-[11px] font-bold text-teal-300 flex items-center">
         <i class="fa-solid fa-arrows-up-down-left-right mr-1"></i>全体ずらし・枠調整
       </span>
+      <span class="w-full text-[10px] text-slate-400">全体ずらしは“1人の答案全体”の位置調整です。全員分に広げるには「全員に同じズレを適用」を使います。</span>
       <span id="s2-offset-target" class="text-[11px] text-slate-300 font-mono">対象: -</span>
       <button type="button" id="s2-offset-mode-btn" class="px-2 py-0.5 rounded-lg text-[11px] font-bold bg-slate-900 hover:bg-slate-700 text-slate-300 border border-slate-600 transition shadow" title="ONにするとタイルのドラッグで答案全体（ページ単位）をずらします。OFF時は従来どおり設問ごとの微調整です">
-        <i class="fa-solid fa-hand-pointer mr-1"></i>全体ずらしモード: OFF
+        <i class="fa-solid fa-hand-pointer mr-1"></i>ドラッグ対象：この解答のみ
       </button>
       <div class="flex items-center space-x-1 font-mono text-[11px] text-slate-200">
         <span>dx <span id="s2-offset-dx-val" class="text-teal-300 font-bold">+0.0%</span></span>
@@ -3945,7 +3946,7 @@
         const hasPageOff = pageOff.dx !== 0 || pageOff.dy !== 0;
         const cropScalePct = Math.round(getStudentCropScale(std, curQ) * 100);
         const tileBadgeText = appState.s2.isGlobalOffsetMode
-          ? '全体ずらし中'
+          ? '全体ドラッグ中'
           : ((hasPageOff ? '全体ずらし済' : (offset.x !== 0 || offset.y !== 0 ? 'ずらし中' : 'ドラッグ可')) + (cropScalePct !== 100 ? ` / 枠${cropScalePct}%` : ''));
 
         card.innerHTML = `
@@ -4272,10 +4273,10 @@
       const t = getOffsetPanelTarget();
       if (s2OffsetModeBtn) {
         if (appState.s2.isGlobalOffsetMode) {
-          s2OffsetModeBtn.innerHTML = '<i class="fa-solid fa-hand-pointer mr-1"></i>全体ずらしモード: ON';
+          s2OffsetModeBtn.innerHTML = '<i class="fa-solid fa-hand-pointer mr-1"></i>ドラッグ対象：答案全体';
           s2OffsetModeBtn.className = 'px-2 py-0.5 rounded-lg text-[11px] font-bold bg-teal-600 hover:bg-teal-500 text-white border border-teal-400 transition shadow';
         } else {
-          s2OffsetModeBtn.innerHTML = '<i class="fa-solid fa-hand-pointer mr-1"></i>全体ずらしモード: OFF';
+          s2OffsetModeBtn.innerHTML = '<i class="fa-solid fa-hand-pointer mr-1"></i>ドラッグ対象：この解答のみ';
           s2OffsetModeBtn.className = 'px-2 py-0.5 rounded-lg text-[11px] font-bold bg-slate-900 hover:bg-slate-700 text-slate-300 border border-slate-600 transition shadow';
         }
       }
@@ -4312,7 +4313,7 @@
       const badgeEl = card.querySelector('.peeking-window > div');
       if (badgeEl) {
         badgeEl.textContent = appState.s2.isGlobalOffsetMode
-          ? '全体ずらし中'
+          ? '全体ドラッグ中'
           : ((hasPageOff ? '全体ずらし済' : (offset.x !== 0 || offset.y !== 0 ? 'ずらし中' : 'ドラッグ可')) + (cropScalePct !== 100 ? ` / 枠${cropScalePct}%` : ''));
       }
     }
@@ -4414,6 +4415,15 @@
         const t = getOffsetPanelTarget();
         if (!t) return;
         const srcOff = getStudentPageOffset(t.student, t.pageNum);
+        if (srcOff.dx === 0 && srcOff.dy === 0) {
+          const tileOff = appState.s2.tileOffsets[appState.s2.activeStudentIndex] || { x: 0, y: 0 };
+          if (tileOff.x !== 0 || tileOff.y !== 0) {
+            alert('コピー元の全体ずらしが 0 です。いまのドラッグ調整は『この解答のみ』の微調整として記録されています。全員に適用するには、パネルの『ドラッグ対象：答案全体』に切り替えてからドラッグするか、矢印ボタンで全体ずらしを設定してください。');
+          } else {
+            alert('コピー元の全体ずらしが設定されていません。先にドラッグ（ドラッグ対象：答案全体）か矢印ボタンで全体ずらしを設定してください。');
+          }
+          return;
+        }
         if (!confirm(`#${t.student.studentNum} の全体ずらし（dx ${formatOffsetPct(srcOff.dx)} / dy ${formatOffsetPct(srcOff.dy)}）を、全生徒の P.${t.pageNum} に適用しますか？`)) return;
         appState.s2.students.forEach(std => setStudentPageOffset(std, t.pageNum, srcOff.dx, srcOff.dy));
         refreshAfterAdjustChange(true);
@@ -5867,7 +5877,7 @@
       setTimeout(() => {
         try {
           const exportData = {
-            version: "7.3.1",
+            version: "7.3.2",
             appName: "でじたる採点くん",
             createdAt: new Date().toISOString(),
             pagesPerStudent: appState.s1.pagesPerStudent,
